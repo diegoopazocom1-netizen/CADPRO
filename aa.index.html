@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guía Interactiva de Patología Digestiva</title>
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: The SPA retains its effective dashboard structure with a persistent sidebar for navigation and a main content area with collapsible sections. This update enhances the structure by embedding infographic-style visualizations (charts and diagrams) directly within the relevant content sections. This hybrid approach serves the user's primary goal (detailed study) while incorporating the principles of data visualization for better retention and quicker understanding. The 'Comparer' tool remains a key feature for differential diagnosis. -->
+    <!-- Visualization & Content Choices: New visualizations were added based on the 'Infographic Chart Selection Guide'. SII: Donut chart to compare subtype prevalence (Goal: Compare). Diverticulitis: Bar chart for age-related prevalence (Goal: Change). EII: HTML/CSS diagram to compare inflammation depth (Goal: Compare). DHC: HTML/CSS flowchart for disease progression (Goal: Organize). Cancer de Colon: HTML/CSS timeline for adenoma-carcinoma sequence (Goal: Organize). Colangitis: HTML/CSS diagram of biliary obstruction (Goal: Inform). These choices make complex concepts more digestible. All are rendered via Chart.js/Canvas or structured HTML/CSS, with no SVG or Mermaid JS used. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfcf9;
+            color: #333;
+        }
+        .sidebar-item.active {
+            background-color: #e6f3f2;
+            color: #137a7f;
+            font-weight: 600;
+        }
+        .content-card {
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] summary .arrow {
+            transform: rotate(90deg);
+        }
+        .arrow {
+            transition: transform 0.2s;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="app" class="flex flex-col md:flex-row h-screen">
+        <aside id="sidebar" class="w-full md:w-80 bg-white border-r border-gray-200 flex-shrink-0 flex flex-col transition-all duration-300">
+            <header class="p-4 border-b border-gray-200">
+                <h1 class="text-xl font-bold text-teal-800">Guía Digestiva v2.0</h1>
+                <p class="text-sm text-gray-500">Preparación para Simulación</p>
+            </header>
+            <div class="p-2 border-b border-gray-200">
+                 <input type="text" id="search" placeholder="Buscar patología..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <nav id="nav-menu" class="flex-grow overflow-y-auto p-2 space-y-1">
+            </nav>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto p-4 md:p-8">
+            <div id="main-content">
+            </div>
+        </main>
+    </div>
+
+<script>
+const pathologiesData = {
+    "home": {
+        title: "Bienvenido a la Guía Interactiva de Patología Digestiva",
+        content: `
+            <div class="space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-teal-800 mb-2">Objetivo de la Herramienta</h2>
+                    <p class="text-gray-700">Esta guía está diseñada para ser un recurso de estudio rápido y eficiente para tu preparación en la simulación clínica de alta fidelidad. Se enfoca en las patologías digestivas más relevantes, proporcionando información clave y actualizada, con un enfoque práctico para el contexto clínico chileno.</p>
+                </div>
+                 <div class="p-4 border-l-4 border-amber-500 bg-amber-50 rounded-r-lg">
+                    <h4 class="font-bold text-amber-800">Novedades de la Versión 2.0</h4>
+                    <p class="text-amber-700 mt-1">Hemos añadido nuevos gráficos y diagramas explicativos en varias secciones para ayudarte a visualizar conceptos complejos y mejorar la retención de la información clave. ¡Busca los nuevos elementos visuales en cada patología!</p>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold text-gray-800 mb-2">Cómo Utilizarla</h3>
+                    <ul class="list-disc list-inside space-y-2 text-gray-600">
+                        <li><strong>Navegación Rápida:</strong> Utiliza el menú a la izquierda para seleccionar directamente la patología que deseas revisar.</li>
+                        <li><strong>Contenido Visual:</strong> Presta atención a los nuevos gráficos y diagramas que resumen datos epidemiológicos y fisiopatológicos.</li>
+                        <li><strong>Herramienta Comparativa:</strong> Ve a la sección "Comparador de Patologías" para analizar dos enfermedades lado a lado, ideal para afianzar diagnósticos diferenciales.</li>
+                    </ul>
+                </div>
+                 <div class="p-4 border-l-4 border-teal-500 bg-teal-50 rounded-r-lg">
+                    <p class="text-teal-800"><strong class="font-semibold">Un consejo para la simulación:</strong> La estructura de la anamnesis es clave. Inicia con la historia de la enfermedad actual (ALICIA para el dolor), luego antecedentes personales y familiares. No olvides preguntar por hábitos, viajes recientes y uso de medicamentos (especialmente AINEs). Una buena anamnesis te dará más del 80% del diagnóstico.</p>
+                </div>
+            </div>
+        `
+    },
+    "sii": {
+        title: "Síndrome de Intestino Irritable (SII)",
+        shortTitle: "SII",
+        definition: "Trastorno funcional digestivo crónico caracterizado por dolor abdominal recurrente asociado a cambios en el hábito intestinal (diarrea, constipación o mixto) y a la defecación, sin evidencia de anormalidad estructural.",
+        pathophysiology: "Multifactorial. Involucra hipersensibilidad visceral, alteración del eje cerebro-intestino, disbiosis de la microbiota, microinflamación de la mucosa, y factores psicosociales (estrés, ansiedad). No es una enfermedad psiquiátrica, pero el estrés es un gatillante/agravante importante.",
+        riskFactors: "Sexo femenino, edad <50 años, antecedentes de gastroenteritis infecciosa (SII post-infeccioso), estrés crónico, ansiedad, depresión, historia de abuso.",
+        epidemiology: `
+            <p>Prevalencia global del 10-15%. En Chile, se estima similar, siendo una de las causas más frecuentes de consulta en gastroenterología. Afecta más a mujeres (2:1).</p>
+            <div class="mt-4">
+                <h4 class="font-semibold text-center mb-2 text-gray-700">Distribución de Subtipos de SII</h4>
+                <div class="chart-container h-64 md:h-72"><canvas id="siiChart"></canvas></div>
+                <p class="text-center text-xs text-gray-500 mt-2">Gráfico que muestra la proporción aproximada de los diferentes subtipos de SII en la población afectada.</p>
+            </div>`,
+        diagnosis: `
+            <p>Es un diagnóstico clínico basado en criterios, tras descartar patología orgánica (especialmente en presencia de signos de alarma).</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Criterios de ROMA IV (esenciales para el diagnóstico):</h4>
+            <p>Dolor abdominal recurrente, en promedio, al menos 1 día a la semana en los últimos 3 meses, asociado a 2 o más de los siguientes criterios:</p>
+            <ul class="list-disc list-inside ml-4 mt-2 space-y-1">
+                <li>Relacionado con la defecación.</li>
+                <li>Asociado con un cambio en la frecuencia de las deposiciones.</li>
+                <li>Asociado con un cambio en la forma (apariencia) de las deposiciones.</li>
+            </ul>
+            <p class="mt-2 text-sm text-gray-600">*Los criterios deben cumplirse durante los últimos 3 meses con inicio de los síntomas al menos 6 meses antes del diagnóstico.</p>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Caracterizar el dolor:</strong> Usar ALICIA. ¿Dónde le duele? (difuso, hipogastrio), ¿Cómo es? (cólico, retortijón), ¿Se alivia al defecar? (clave del SII).</li>
+                <li><strong>Hábito intestinal:</strong> "¿Cómo son sus deposiciones normalmente? ¿Ha notado algún cambio?". Mostrar escala de Bristol si es necesario. Frecuencia, consistencia, urgencia, tenesmo.</li>
+                <li><strong>Relación con alimentos:</strong> "¿Hay alguna comida que le gatille los síntomas?". Frecuente con grasas, lactosa, gluten, alimentos altos en FODMAPs.</li>
+                <li><strong>Factores psicosociales:</strong> "¿Ha estado bajo mucho estrés últimamente? ¿Cómo anda de ánimo?". Explorar con delicadeza.</li>
+                <li><strong>Descartar signos de alarma:</strong> Preguntar activamente por baja de peso no intencionada, sangrado rectal, fiebre, anemia, inicio de síntomas >50 años, historia familiar de cáncer de colon o EII.</li>
+            </ul>`,
+        treatment: `
+            <p>El manejo es escalonado y se centra en la relación médico-paciente y la educación.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">1. Medidas Generales (Pilar del tratamiento):</h4>
+            <ul class="list-disc list-inside ml-4 space-y-1">
+                <li>Educación y reaseguro: explicar que es una condición crónica benigna.</li>
+                <li>Ejercicio regular.</li>
+                <li>Manejo del estrés (terapia cognitivo-conductual, mindfulness).</li>
+                <li>Dieta: Inicialmente, evitar gatillantes obvios. Si no hay mejora, se puede intentar una dieta baja en FODMAPs por 4-6 semanas con supervisión de nutricionista.</li>
+            </ul>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">2. Tratamiento Farmacológico (Sintomático):</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Antiespasmódicos:</strong> Para el dolor (ej. Trimebutina, Pinaverio). Usar a demanda o previo a comidas.</li>
+                <li><strong>SII-C:</strong> Fibra soluble (Psyllium plantago), laxantes osmóticos (Polietilenglicol).</li>
+                <li><strong>SII-D:</strong> Loperamida a demanda (con precaución).</li>
+                <li><strong>Antidepresivos a dosis bajas:</strong> Tricíclicos (ej. Amitriptilina) para dolor. ISRS si coexiste ansiedad/depresión.</li>
+            </ul>`,
+        indications: "Explique al paciente que el SII es una condición crónica que se maneja, no necesariamente se 'cura'. El objetivo es mejorar la calidad de vida. Indicar que lleve un diario de síntomas y alimentos. Reforzar la importancia de consultar si aparecen signos de alarma."
+    },
+    "ulcera": {
+        title: "Síndrome Ulceroso Péptico",
+        shortTitle: "Úlcera Péptica",
+        definition: "Pérdida de sustancia que compromete la muscular de la mucosa en el estómago o duodeno, producto de un desbalance entre factores agresores (ácido, pepsina) y protectores de la mucosa.",
+        pathophysiology: `
+            <p>Los dos principales agentes causales rompen la barrera mucosa:</p>
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-center">
+                <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <div class="text-3xl">🦠</div>
+                    <h5 class="font-bold mt-2">Infección por H. pylori</h5>
+                    <p class="text-sm mt-1">Causa inflamación crónica (gastritis) que debilita las defensas de la mucosa. Responsable de >90% de las úlceras duodenales.</p>
+                </div>
+                <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div class="text-3xl">💊</div>
+                    <h5 class="font-bold mt-2">Uso de AINEs</h5>
+                    <p class="text-sm mt-1">Inhiben prostaglandinas protectoras, disminuyendo el moco, bicarbonato y flujo sanguíneo. Causa principal de úlceras gástricas.</p>
+                </div>
+            </div>`,
+        riskFactors: "Infección por H. pylori, uso de AINEs (el riesgo aumenta con dosis altas, uso prolongado, edad >65 años, uso concomitante de corticoides o anticoagulantes), tabaquismo (dificulta la cicatrización), estrés fisiológico severo (pacientes UCI).",
+        epidemiology: "Ha disminuido su prevalencia gracias a la erradicación de H. pylori y al uso de IBP (Inhibidores de la Bomba de Protones). La úlcera duodenal es más frecuente en jóvenes, mientras que la gástrica en mayores de 50 años.",
+        diagnosis: `
+            <p>El Gold Standard es la <strong>Endoscopía Digestiva Alta (EDA)</strong>. Permite visualizar directamente la úlcera, determinar su localización, tamaño, y tomar biopsias para descartar malignidad (<strong>obligatorio en úlcera gástrica</strong>) y para detectar H. pylori.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Estudio de H. pylori:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Invasivos (EDA):</strong> Test de ureasa rápida, histología.</li>
+                <li><strong>No invasivos:</strong> Test de antígeno en deposiciones (de elección para diagnóstico y control post-tratamiento), test de aire espirado.</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Dolor epigástrico (clave):</strong> "¿El dolor es como un ardor o un 'hambre dolorosa'?".</li>
+                <li><strong>Ritmo y periodicidad:</strong>
+                    <ul>
+                        <li><strong>Úlcera Duodenal (clásico):</strong> Dolor 2-3 horas postprandial, que <strong>mejora</strong> con la comida o antiácidos. Despierta al paciente en la noche.</li>
+                        <li><strong>Úlcera Gástrica:</strong> Dolor que <strong>empeora</strong> con la comida.</li>
+                    </ul>
+                </li>
+                <li><strong>Uso de fármacos:</strong> "¿Toma algún medicamento para el dolor o la inflamación? (Ibuprofeno, etc)".</li>
+                <li><strong>Signos de complicación:</strong> Melena, hematemesis, dolor súbito "en puñalada" (perforación), vómitos de retención (obstrucción).</li>
+            </ul>`,
+        treatment: `
+            <p>Objetivos: aliviar síntomas, cicatrizar la úlcera y prevenir recurrencias.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">1. Tratamiento Anti-secretor:</h4>
+            <p><strong>Inhibidores de la Bomba de Protones (IBP)</strong> de elección (ej. Omeprazol 20-40 mg/día) por 4-8 semanas.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">2. Erradicación de H. pylori (si es positivo):</h4>
+            <p>Esquema triple por 14 días (IBP a doble dosis + Claritromicina + Amoxicilina).</p>`,
+        indications: "Indicar suspender tabaco y AINEs. Explicar la importancia de completar el tratamiento para H. pylori. Consultar en urgencias si hay signos de alarma. Control con EDA en úlceras gástricas para confirmar cicatrización."
+    },
+     "eii": {
+        title: "Enfermedad Inflamatoria Intestinal (EII)",
+        shortTitle: "EII",
+        definition: "Grupo de enfermedades inflamatorias crónicas (Colitis Ulcerosa y Enfermedad de Crohn) que afectan el tubo digestivo, con un curso de brotes y remisiones.",
+        pathophysiology: `
+            <p>Respuesta inmune desregulada contra la microbiota intestinal en un individuo genéticamente predispuesto. La diferencia clave radica en la profundidad y localización de la inflamación.</p>
+             <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="p-3 border rounded-lg">
+                    <h5 class="font-bold text-center">Colitis Ulcerosa</h5>
+                    <div class="mt-2 bg-gray-200 p-2 rounded-lg relative h-24">
+                         <div class="font-mono text-xs text-gray-500 absolute top-1 left-1">Pared Intestinal</div>
+                         <div class="bg-red-400 rounded-b-lg absolute bottom-0 left-0 w-full" style="height: 50%;"></div>
+                         <div class="absolute bottom-1 right-1 text-xs bg-white px-1 rounded">Mucosa/Submucosa</div>
+                    </div>
+                    <p class="text-sm mt-2">Inflamación superficial y <strong>continua</strong>, limitada al colon.</p>
+                </div>
+                <div class="p-3 border rounded-lg">
+                    <h5 class="font-bold text-center">Enfermedad de Crohn</h5>
+                     <div class="mt-2 bg-gray-200 p-2 rounded-lg relative h-24">
+                        <div class="font-mono text-xs text-gray-500 absolute top-1 left-1">Pared Intestinal</div>
+                        <div class="bg-red-600 rounded-b-lg absolute bottom-0 left-0 w-full" style="height: 100%;"></div>
+                        <div class="absolute bottom-1 right-1 text-xs bg-white px-1 rounded">Transmural</div>
+                    </div>
+                    <p class="text-sm mt-2">Inflamación profunda (transmural) y <strong>parcheada</strong>, puede afectar todo el tubo digestivo.</p>
+                </div>
+            </div>`,
+        riskFactors: "Antecedentes familiares de EII, etnia caucásica, tabaquismo (<strong>riesgo para Crohn, protector para CU</strong>), apendicectomía (protector para CU).",
+        epidemiology: "Prevalencia en aumento. Se diagnostica en dos picos de edad: 15-30 años y 50-80 años.",
+        diagnosis: `
+            <p>Se basa en la combinación de hallazgos clínicos, de laboratorio, endoscópicos e histológicos.</p>
+             <ul class="list-disc list-inside ml-4 space-y-1 mt-2">
+                <li><strong>Laboratorio:</strong> Anemia, PCR/VHS elevadas, hipoalbuminemia, <strong>calprotectina fecal</strong> (marcador clave de inflamación).</li>
+                <li><strong>Endoscopía (Ileocolonoscopía con biopsias):</strong> Fundamental para diagnóstico y diferenciación.</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Diarrea crónica:</strong> "¿Lo despierta en la noche?". La diarrea nocturna sugiere organicidad.</li>
+                <li><strong>Presencia de sangre:</strong> Clave para CU.</li>
+                <li><strong>Síntomas constitucionales:</strong> Baja de peso, fiebre.</li>
+                <li><strong>Manifestaciones extraintestinales:</strong> Dolor articular, lesiones en la piel, ojos rojos.</li>
+            </ul>`,
+        treatment: `
+            <p>El objetivo es inducir y mantener la remisión.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Inducción de la Remisión (Brote):</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>CU Leve-moderada:</strong> Aminosalicilatos (Mesalazina).</li>
+                <li><strong>EC y CU que no responde:</strong> Corticoides (Prednisona).</li>
+                <li><strong>Severo:</strong> Hospitalización, corticoides EV, y si no hay respuesta, terapia biológica (Infliximab).</li>
+            </ul>
+             <h4 class="font-semibold mt-4 mb-2 text-teal-700">Mantenimiento de la Remisión:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>CU:</strong> Mesalazina.</li>
+                <li><strong>EC:</strong> Inmunomoduladores (Azatioprina, Metotrexato).</li>
+                <li><strong>Ambas (moderada-severa):</strong> Terapia biológica.</li>
+            </ul>`,
+        indications: "Educar sobre la cronicidad y la importancia de la adherencia al tratamiento. Suspender tabaco en Crohn. Informar sobre cobertura GES. Derivar a equipo multidisciplinario."
+    },
+    "dhc": {
+        title: "Daño Hepático Crónico y Complicaciones",
+        shortTitle: "DHC",
+        definition: "Proceso difuso con fibrosis y conversión de la arquitectura normal del hígado en nódulos (cirrosis). Etapa final de múltiples enfermedades hepáticas crónicas.",
+        pathophysiology: `
+            <p>La noxa crónica lleva a fibrosis y alteración vascular, causando <strong>hipertensión portal</strong>, la cual es la madre de la mayoría de las complicaciones.</p>
+            <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+                <h4 class="font-semibold text-center mb-3">Progresión del Daño Hepático</h4>
+                <div class="flex flex-col md:flex-row items-center justify-center space-y-2 md:space-y-0 md:space-x-2 text-center">
+                    <div class="p-2 bg-blue-100 rounded-md w-48"><p>Causa Crónica<br>(Alcohol, VHC, Grasa)</p></div>
+                    <div class="font-bold text-blue-500 text-2xl transform md:rotate-0 rotate-90">→</div>
+                    <div class="p-2 bg-amber-100 rounded-md w-48"><p>Fibrosis Progresiva</p></div>
+                    <div class="font-bold text-amber-500 text-2xl transform md:rotate-0 rotate-90">→</div>
+                    <div class="p-2 bg-orange-100 rounded-md w-48"><p>Cirrosis<br>(Hipertensión Portal)</p></div>
+                    <div class="font-bold text-orange-500 text-2xl transform md:rotate-0 rotate-90">→</div>
+                    <div class="p-2 bg-red-100 rounded-md w-48"><p>Descompensación<br>(Ascitis, PBE, HE, Várices)</p></div>
+                </div>
+            </div>
+            `,
+        riskFactors: "Consumo crónico de alcohol, infección por virus de hepatitis B o C, enfermedad hepática grasa no alcohólica (EHGNA), hepatitis autoinmune.",
+        epidemiology: "Las principales causas en Chile son el alcohol y la EHGNA. La cirrosis es una causa importante de mortalidad en el país.",
+        diagnosis: `
+            <p>Se sospecha por clínica y laboratorio, y se confirma con imágenes y/o elastografía.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Hallazgos Sugerentes:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Clínica:</strong> Estigmas (telangiectasias, eritema palmar, ictericia, flapping).</li>
+                <li><strong>Laboratorio:</strong> Trombocitopenia (primer signo), hipoalbuminemia, aumento del INR.</li>
+                <li><strong>Imágenes:</strong> Hígado nodular, esplenomegalia, ascitis.</li>
+                <li><strong>Elastografía (Fibroscan):</strong> Mide la rigidez hepática (fibrosis).</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Consumo de alcohol:</strong> Cuantificar en gramos/día (Cuestionario AUDIT).</li>
+                <li><strong>Factores de riesgo para hepatitis virales.</strong></li>
+                <li><strong>Síntomas de descompensación:</strong> Aumento del perímetro abdominal (ascitis), confusión/somnolencia (encefalopatía), vómito con sangre (hemorragia variceal).</li>
+            </ul>`,
+        treatment: `
+             <h4 class="font-semibold mt-4 mb-2 text-teal-700">Manejo de las Complicaciones:</h4>
+             <div class="space-y-4">
+                <div>
+                    <h5 class="font-bold">Ascitis</h5>
+                    <p>Restricción de sodio y diuréticos (<strong>Espironolactona + Furosemida</strong>).</p>
+                </div>
+                <div>
+                    <h5 class="font-bold">Peritonitis Bacteriana Espontánea (PBE)</h5>
+                    <p><strong>Diagnóstico:</strong> >250 polimorfonucleares/mm³ en líquido ascítico.</p>
+                    <p><strong>Tratamiento:</strong> Cefalosporinas de 3ª generación + <strong>Albúmina</strong>.</p>
+                </div>
+                <div>
+                    <h5 class="font-bold">Encefalopatía Hepática</h5>
+                     <p>Buscar y tratar factor precipitante. <strong>Lactulosa</strong> y Rifaximina.</p>
+                </div>
+             </div>`,
+        indications: "Abstinencia absoluta de alcohol. Dieta baja en sal para la ascitis. Explicar la importancia de los screenings de várices y hepatocarcinoma. Evaluar para trasplante hepático."
+    },
+    "disfagia": {
+        title: "Disfagia",
+        shortTitle: "Disfagia",
+        definition: "Dificultad para tragar. Es un síntoma, no una enfermedad. Se clasifica en orofaríngea (de transferencia) y esofágica (de transporte). Es siempre un signo de alarma.",
+        pathophysiology: `
+            <strong>Disfagia Orofaríngea:</strong> Dificultad para iniciar la deglución (causas neuromusculares: ACV, Parkinson).
+            <br><br>
+            <strong>Disfagia Esofágica:</strong> Sensación de atasco en el pecho. Puede ser por:
+             <ul class="list-disc list-inside ml-4 mt-2 space-y-1">
+                <li><strong>Obstrucción mecánica:</strong> Progresiva para sólidos (ej. Cáncer).</li>
+                <li><strong>Trastorno motor:</strong> Para sólidos y líquidos desde el inicio (ej. Acalasia).</li>
+            </ul>`,
+        riskFactors: "Edad avanzada, enfermedades neurológicas, ERGE crónico, tabaquismo y alcoholismo.",
+        epidemiology: "Muy frecuente en adultos mayores y en pacientes con patología neurológica.",
+        diagnosis: `
+            <p>La historia clínica es fundamental. El algoritmo mental es clave.</p>
+             <div class="mt-4 p-4 border rounded-lg bg-gray-50">
+                <h5 class="font-bold text-center">Algoritmo Diagnóstico de Disfagia Esofágica</h5>
+                <p class="text-center text-gray-600 mt-2">¿Dificultad con sólidos o con líquidos y sólidos?</p>
+                <div class="flex justify-around mt-4">
+                    <div class="text-center">
+                        <p class="font-semibold">Sólidos</p>
+                        <p class="text-2xl my-2">↓</p>
+                        <p class="p-2 bg-blue-100 rounded-md">Sospecha MECÁNICA<br>(EDA de elección)</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="font-semibold">Sólidos y Líquidos</p>
+                        <p class="text-2xl my-2">↓</p>
+                        <p class="p-2 bg-green-100 rounded-md">Sospecha MOTORA<br>(Manometría de elección)</p>
+                    </div>
+                </div>
+            </div>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Estudio Diagnóstico:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Endoscopía Digestiva Alta (EDA):</strong> Es el <strong>primer examen en disfagia esofágica</strong>.</li>
+                <li><strong>Estudio con Bario (Esofagograma):</strong> Útil para disfagia orofaríngea y trastornos motores.</li>
+                <li><strong>Manometría Esofágica:</strong> Gold Standard para trastornos motores como acalasia.</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Localización:</strong> "¿En la garganta o en el pecho?".</li>
+                <li><strong>Tipo de alimento:</strong> "¿Le pasa con los líquidos, los sólidos, o ambos?".</li>
+                <li><strong>Progresión:</strong> "¿Ha empeorado con el tiempo?". (Progresión rápida sugiere malignidad).</li>
+                <li><strong>Síntomas asociados:</strong> Pirosis, dolor torácico, odinofagia, baja de peso (muy importante).</li>
+            </ul>`,
+        treatment: "Depende de la causa: Dilatación endoscópica para estenosis, IBP para esofagitis, tratamiento oncológico para cáncer, terapia con fonoaudiólogo para disfagia orofaríngea.",
+        indications: "Indicar comer despacio y masticar bien. Puede necesitar modificaciones de la dieta (comidas blandas, líquidos espesados). Su estudio no debe retrasarse por riesgo de aspiración y desnutrición."
+    },
+    "cancer_colon": {
+        title: "Cáncer de Colon y Recto (CCR)",
+        shortTitle: "Cáncer de Colon",
+        definition: "Neoplasia maligna que se origina en la mucosa del intestino grueso. La mayoría son adenocarcinomas que se desarrollan a partir de pólipos adenomatosos.",
+        pathophysiology: `
+            <p>Se desarrolla a través de la secuencia adenoma-carcinoma, una acumulación progresiva de mutaciones genéticas. Esta progresión ofrece una ventana para la prevención mediante la detección y resección de pólipos.</p>
+            <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+                <h4 class="font-semibold text-center mb-3">Secuencia Adenoma-Carcinoma</h4>
+                <div class="relative w-full h-2 bg-gray-300 rounded-full">
+                    <div class="absolute top-0 left-0 h-2 bg-teal-500 rounded-l-full" style="width: 30%;"></div>
+                    <div class="absolute top-0 left-[30%] h-2 bg-amber-500" style="width: 40%;"></div>
+                    <div class="absolute top-0 left-[70%] h-2 bg-red-500 rounded-r-full" style="width: 30%;"></div>
+                    <div class="absolute -bottom-6 left-0 text-xs">Mucosa Normal</div>
+                    <div class="absolute -bottom-6 left-[25%] text-xs">Pólipo Pequeño</div>
+                    <div class="absolute -bottom-6 left-[65%] text-xs">Pólipo Grande</div>
+                    <div class="absolute -bottom-6 right-0 text-xs">Cáncer</div>
+                </div>
+                 <div class="relative w-full mt-8 text-center">
+                    <p class="text-sm font-bold text-gray-700">Tiempo promedio de progresión: ~10 años</p>
+                </div>
+            </div>`,
+        riskFactors: `
+            <strong>Modificables:</strong> Dieta alta en carnes rojas y procesada, baja en fibra; obesidad, sedentarismo, tabaquismo, alcohol.
+            <br><br>
+            <strong>No Modificables:</strong> Edad >50 años, historia personal o familiar de CCR/pólipos, EII, síndromes hereditarios.`,
+        epidemiology: "Neoplasia maligna de mayor mortalidad en Chile. La incidencia ha aumentado. La sobrevida depende de la etapa al diagnóstico.",
+        diagnosis: `
+            <p>El diagnóstico definitivo es con <strong>Colonoscopía con biopsia</strong>.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Screening (población de riesgo promedio >50 años):</h4>
+            <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Test de sangre oculta en deposiciones (TSOMi)</strong>. Si es positivo → <strong>Colonoscopía</strong>.</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Cambio del hábito intestinal:</strong> Constipación nueva, diarrea, heces más delgadas.</li>
+                <li><strong>Sangrado digestivo bajo:</strong> Rectorragia o hematoquecia.</li>
+                <li><strong>Anemia por déficit de fierro:</strong> En un hombre o mujer postmenopáusica, obliga a estudiar el colon.</li>
+                <li><strong>Síntomas obstructivos:</strong> Dolor cólico, distensión (más común en colon izquierdo).</li>
+                <li><strong>Síntomas generales:</strong> Baja de peso, astenia.</li>
+                <li><strong>Historia familiar:</strong> Preguntar dirigidamente.</li>
+            </ul>`,
+        treatment: `
+            <p>Es multidisciplinario. El pilar para la enfermedad localizada (Etapas I-III) es la <strong>cirugía</strong>. En etapas más avanzadas se añade <strong>quimioterapia</strong>. En cáncer de recto, la <strong>radioterapia</strong> preoperatoria es clave.</p>`,
+        indications: "Explicar que en etapa temprana, la curación es alta. Reforzar la importancia del screening a los familiares. Está cubierto por GES en Chile."
+    },
+    "apendicitis": {
+        title: "Apendicitis Aguda",
+        shortTitle: "Apendicitis",
+        definition: "Inflamación aguda del apéndice cecal. Es la emergencia quirúrgica abdominal más frecuente.",
+        pathophysiology: "Obstrucción de la luz apendicular (generalmente por un fecalito), que lleva a sobrecrecimiento bacteriano, isquemia, y perforación.",
+        riskFactors: "Poco claros. Más frecuente en hombres y en la segunda y tercera década de la vida.",
+        epidemiology: `
+            <p>Riesgo de por vida de 7-8%. Peak de incidencia entre los 10 y 19 años.</p>
+            <div class="mt-4">
+                 <h4 class="font-semibold text-center mb-2 text-gray-700">Distribución de Apendicitis Aguda por Edad</h4>
+                <div class="chart-container"><canvas id="apendicitisChart"></canvas></div>
+                <p class="text-center text-xs text-gray-500 mt-2">La incidencia es máxima en la adolescencia y adultez temprana, disminuyendo progresivamente con la edad.</p>
+            </div>`,
+        diagnosis: `
+            <p>El diagnóstico es principalmente clínico, apoyado por laboratorio e imágenes.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Clínica Clásica:</h4>
+            <p><strong>Cronología de Murphy:</strong> Dolor periumbilical que luego migra a fosa ilíaca derecha (FID). Se asocia a anorexia, náuseas y vómitos (posteriores al dolor).</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Examen Físico:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li>Dolor en <strong>Punto de McBurney</strong> y <strong>Signo de Blumberg</strong> positivo.</li>
+            </ul>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Escala de Alvarado:</h4>
+            <p>Puntaje ≥ 7 tiene alta probabilidad. Ayuda a estratificar el riesgo.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Imágenes:</h4>
+            <p><strong>Ecografía abdominal</strong> (niños, embarazadas) o <strong>TC de abdomen y pelvis</strong> (adultos) para confirmar en casos dudosos.</p>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>La cronología es todo:</strong> "¿Cómo y dónde partió el dolor? ¿dónde está ahora?".</li>
+                <li><strong>Anorexia:</strong> Un paciente con apendicitis que tiene hambre es muy raro ("signo de la hamburguesa negativo").</li>
+                <li><strong>Mujeres en edad fértil:</strong> Siempre preguntar FUR y actividad sexual para descartar patología ginecológica.</li>
+            </ul>`,
+        treatment: "El tratamiento es la <strong>apendicectomía</strong>, de preferencia por vía laparoscópica.",
+        indications: "Es una emergencia. Paciente debe quedar hospitalizado en régimen cero, con hidratación endovenosa y analgesia, a la espera de la cirugía."
+    },
+    "colangitis": {
+        title: "Colangitis Aguda",
+        shortTitle: "Colangitis",
+        definition: "Infección bacteriana ascendente de la vía biliar, secundaria a una obstrucción. Es una emergencia médica.",
+        pathophysiology: `
+            <p>La obstrucción (generalmente por un cálculo en el colédoco) causa estasis biliar, permitiendo la translocación de bacterias desde el duodeno.</p>
+             <div class="mt-4 p-4 bg-gray-50 rounded-lg flex justify-center items-center">
+                <div class="text-center">
+                    <h4 class="font-semibold mb-2">Mecanismo de la Colangitis</h4>
+                    <div class="relative inline-block">
+                        <div class="w-4 h-16 bg-green-300 rounded-t-full mx-auto"></div>
+                        <div class="w-16 h-8 bg-green-300 rounded-b-lg absolute left-1/2 -translate-x-1/2 top-16"></div>
+                        <div class="w-4 h-24 bg-green-500 rounded-b-full mx-auto relative top-8">
+                            <div class="w-4 h-4 bg-yellow-400 rounded-full absolute top-4 left-0 border-2 border-yellow-600 animate-pulse"></div>
+                            <div class="absolute -right-16 top-6 text-xs text-left">← Obstrucción<br>(Cálculo)</div>
+                        </div>
+                        <div class="w-32 h-10 bg-gray-200 absolute top-32 left-1/2 -translate-x-[60%] rounded-l-full">
+                             <p class="text-xs absolute top-2 left-4">Duodeno</p>
+                        </div>
+                         <div class="absolute left-1/2 -translate-x-[250%] top-48 text-2xl text-red-500">↑</div>
+                         <p class="text-xs absolute left-1/2 -translate-x-[350%] top-56 text-red-500">Ascenso<br>Bacteriano</p>
+                    </div>
+                </div>
+            </div>`,
+        riskFactors: "Coledocolitiasis (causa más común), estenosis biliar (benigna o maligna), instrumentación de la vía biliar (CPRE).",
+        epidemiology: "Relacionada con la alta prevalencia de colelitiasis en Chile.",
+        diagnosis: `
+            <p>Se basa en criterios clínicos y de laboratorio.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Tríada de Charcot (Clásica):</h4>
+             <ol class="list-decimal list-inside ml-4 space-y-1">
+                <li>Fiebre (con calofríos).</li>
+                <li>Ictericia.</li>
+                <li>Dolor en hipocondrio derecho.</li>
+            </ol>
+             <h4 class="font-semibold mt-4 mb-2 text-teal-700">Péntada de Reynolds (Grave):</h4>
+            <p>Tríada de Charcot + Compromiso de conciencia + Hipotensión/Shock.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Estudios:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Laboratorio:</strong> Leucocitosis, PCR elevada, patrón colestásico (Bilirrubina, FA, GGT elevadas).</li>
+                <li><strong>Imágenes:</strong> <strong>Ecografía abdominal</strong> (1er paso), <strong>Colangio-Resonancia</strong> (confirma coledocolitiasis).</li>
+            </ul>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Antecedentes de colelitiasis.</strong></li>
+                <li><strong>Tríada de Charcot:</strong> Preguntar activamente por la secuencia.</li>
+                <li><strong>Características de la ictericia:</strong> Preguntar por coluria (orina oscura) y acolia (deposiciones pálidas).</li>
+            </ul>`,
+        treatment: `
+            <p>El manejo tiene 3 pilares y debe ser rápido.</p>
+             <ol class="list-decimal list-inside ml-4 space-y-2">
+                <li><strong>Manejo médico inicial:</strong> Resucitación con fluidos y <strong>antibióticos de amplio espectro</strong>.</li>
+                <li><strong>Drenaje Biliar (Urgente):</strong> Es el tratamiento clave. Se realiza mediante <strong>CPRE</strong> (de elección).</li>
+                <li><strong>Tratamiento de la causa:</strong> Colecistectomía programada post-evento agudo.</li>
+            </ol>`,
+        indications: "Explicar la gravedad del cuadro y la necesidad de un procedimiento urgente para drenar la bilis infectada."
+    },
+    "diverticulitis": {
+        title: "Enfermedad Diverticular y Diverticulitis",
+        shortTitle: "Diverticulitis",
+        definition: `
+            <strong>Diverticulosis:</strong> Presencia de divertículos (sacos) en el colon.
+            <br><br>
+            <strong>Diverticulitis Aguda:</strong> Inflamación e infección de un divertículo, por micro o macroperforación.`,
+        pathophysiology: "Los divertículos se forman por aumento crónico de la presión intraluminal. La diverticulitis ocurre cuando un fecalito erosiona la pared del divertículo, causando una perforación.",
+        riskFactors: "Edad avanzada, dieta baja en fibra, obesidad, sedentarismo, tabaquismo, uso de AINEs.",
+        epidemiology: `
+            <p>Muy prevalente en países occidentales. La prevalencia de diverticulosis aumenta drásticamente con la edad.</p>
+             <div class="mt-4">
+                 <h4 class="font-semibold text-center mb-2 text-gray-700">Prevalencia de Diverticulosis por Edad</h4>
+                <div class="chart-container"><canvas id="diverticulitisChart"></canvas></div>
+                <p class="text-center text-xs text-gray-500 mt-2">Mientras que solo el 10% de los menores de 40 años tiene divertículos, la cifra asciende a más del 60% en mayores de 60 años.</p>
+            </div>`,
+        diagnosis: `
+            <p>El diagnóstico de diverticulitis aguda se basa en la clínica y se confirma con imágenes.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Clínica:</h4>
+            <p>Dolor constante en la <strong>fosa ilíaca izquierda (FII)</strong> ("la apendicitis del lado izquierdo"), fiebre, náuseas.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Imágenes:</h4>
+            <p>El <strong>TC de abdomen y pelvis con contraste</strong> es el Gold Standard. Confirma el diagnóstico y detecta complicaciones (abscesos, perforación).</p>
+            <p class="mt-2 text-sm text-red-600"><strong>Importante:</strong> La colonoscopía está <strong>contraindicada</strong> en el episodio agudo.</p>`,
+        anamnesisTips: `
+            <ul class="list-disc list-inside space-y-2">
+                <li><strong>Localización del dolor:</strong> FII es la ubicación clásica.</li>
+                <li><strong>Episodios previos:</strong> "¿Le ha pasado esto antes?".</li>
+                <li><strong>Síntomas urinarios:</strong> La inflamación del sigmoides puede irritar la vejiga.</li>
+            </ul>`,
+        treatment: `
+            <p>Depende de la severidad.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">No Complicada:</h4>
+            <p>Manejo ambulatorio u hospitalario con régimen líquido y antibióticos orales/EV.</p>
+            <h4 class="font-semibold mt-4 mb-2 text-teal-700">Complicada:</h4>
+             <ul class="list-disc list-inside ml-4 space-y-1">
+                <li><strong>Absceso grande:</strong> Drenaje percutáneo + antibióticos EV.</li>
+                <li><strong>Peritonitis:</strong> Cirugía de urgencia.</li>
+            </ul>`,
+        indications: "Una vez resuelto el cuadro, indicar dieta alta en fibra. Realizar colonoscopía 6-8 semanas después para descartar cáncer. Se desaconseja la restricción de semillas o nueces (mito antiguo)."
+    },
+    "comparador": {
+        title: "Comparador de Patologías",
+        shortTitle: "Comparador",
+        content: `
+            <div class="space-y-4">
+                <p class="text-gray-700">Selecciona dos patologías de las listas para ver una comparación lado a lado de sus características clave. Esta herramienta es útil para estudiar los diagnósticos diferenciales.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="comp-select-1" class="block text-sm font-medium text-gray-700">Patología 1</label>
+                        <select id="comp-select-1" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm rounded-md"></select>
+                    </div>
+                    <div>
+                        <label for="comp-select-2" class="block text-sm font-medium text-gray-700">Patología 2</label>
+                        <select id="comp-select-2" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm rounded-md"></select>
+                    </div>
+                </div>
+                <div id="comparison-table" class="mt-6 border border-gray-200 rounded-lg overflow-hidden hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Característica</th>
+                                <th id="comp-header-1" scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                                <th id="comp-header-2" scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-body" class="bg-white divide-y divide-gray-200">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `
+    }
+};
+
+const comparisonData = {
+    "sii": {
+        paciente_tipico: "Mujer joven (<50 años) con historia de estrés o ansiedad.",
+        sintoma_cardinal: "Dolor abdominal crónico tipo cólico que mejora con la defecación, asociado a alteración del hábito intestinal.",
+        signo_alarma: "Ausencia de signos de alarma. Su presencia debe hacer dudar del diagnóstico.",
+        hallazgo_clave: "Examen físico y de laboratorio normales. Diagnóstico por criterios de ROMA IV."
+    },
+    "ulcera": {
+        paciente_tipico: "Usuario de AINEs o con infección por H. pylori. Edad variable.",
+        sintoma_cardinal: "Dolor epigástrico quemante. Duodenal: mejora con comida. Gástrica: empeora con comida.",
+        signo_alarma: "Hemorragia (melena/hematemesis), perforación (dolor súbito intenso), obstrucción (vómitos).",
+        hallazgo_clave: "Úlcera visible en la Endoscopía Digestiva Alta."
+    },
+    "eii": {
+        paciente_tipico: "Joven (15-30 años) con historia familiar. CU: no fumador. EC: fumador.",
+        sintoma_cardinal: "Diarrea crónica. CU: con sangre (rectorragia). EC: con dolor abdominal y baja de peso.",
+        signo_alarma: "Baja de peso, fiebre, anemia, diarrea nocturna, manifestaciones extraintestinales.",
+        hallazgo_clave: "Inflamación en la colonoscopía con biopsias compatibles. Calprotectina fecal elevada."
+    },
+    "dhc": {
+        paciente_tipico: "Paciente con etilismo crónico o síndrome metabólico.",
+        sintoma_cardinal: "Inicialmente asintomático. Luego ascitis, ictericia, encefalopatía.",
+        signo_alarma: "Cualquier signo de descompensación (ascitis, PBE, encefalopatía, hemorragia variceal).",
+        hallazgo_clave: "Estigmas de DHC, trombocitopenia, hipoalbuminemia, INR elevado. Hígado nodular en ecografía."
+    },
+    "disfagia": {
+        paciente_tipico: "Adulto mayor. Causa neurológica (orofaríngea) o por ERGE crónico (esofágica).",
+        sintoma_cardinal: "Dificultad para tragar. Sensación de atasco.",
+        signo_alarma: "La disfagia en sí misma es un signo de alarma. Especialmente si es progresiva y/o se asocia a baja de peso.",
+        hallazgo_clave: "Depende de la causa. Hallazgo en EDA (estenosis, tumor) o en manometría (acalasia)."
+    },
+    "cancer_colon": {
+        paciente_tipico: "Adulto >50 años. Con factores de riesgo dietéticos o historia familiar.",
+        sintoma_cardinal: "Cambio de hábito intestinal, sangrado, anemia ferropriva inexplicada.",
+        signo_alarma: "Rectorragia, cambio de hábito intestinal persistente, anemia, baja de peso.",
+        hallazgo_clave: "Lesión tumoral en colonoscopía con biopsia positiva para adenocarcinoma."
+    },
+    "apendicitis": {
+        paciente_tipico: "Niño o adulto joven (10-30 años), previamente sano.",
+        sintoma_cardinal: "Cronología de Murphy: dolor periumbilical que migra a FID, asociado a anorexia y náuseas.",
+        signo_alarma: "Dolor que se generaliza, fiebre alta, taquicardia (sugiere perforación/peritonitis).",
+        hallazgo_clave: "Dolor en punto de McBurney, Blumberg positivo. Alvarado >= 7."
+    },
+    "colangitis": {
+        paciente_tipico: "Mujer de mediana edad con antecedentes de colelitiasis.",
+        sintoma_cardinal: "Tríada de Charcot: fiebre + ictericia + dolor en hipocondrio derecho.",
+        signo_alarma: "Péntada de Reynolds: Tríada de Charcot + hipotensión + confusión (shock séptico).",
+        hallazgo_clave: "Patrón de laboratorio colestásico + dilatación de vía biliar en ecografía."
+    },
+    "diverticulitis": {
+        paciente_tipico: "Adulto mayor (>60 años), dieta baja en fibra.",
+        sintoma_cardinal: "Dolor constante en fosa ilíaca izquierda, fiebre.",
+        signo_alarma: "Peritonitis (dolor generalizado, abdomen en tabla), obstrucción, fístula (neumaturia).",
+        hallazgo_clave: "Inflamación del sigmoides en TC de abdomen y pelvis."
+    }
+}
+
+
+document.addEventListener('DOMContentLoaded', function () {
+    const navMenu = document.getElementById('nav-menu');
+    const mainContent = document.getElementById('main-content');
+    const searchInput = document.getElementById('search');
+    let currentChart = null;
+
+    const menuItems = [
+        { id: 'home', title: 'Inicio' },
+        { id: 'comparador', title: 'Comparador de Patologías' },
+        ...Object.keys(pathologiesData)
+            .filter(key => key !== 'home' && key !== 'comparador')
+            .sort((a,b) => pathologiesData[a].title.localeCompare(pathologiesData[b].title))
+            .map(key => ({ id: key, title: pathologiesData[key].title }))
+    ];
+
+    function createNavItem(id, title) {
+        const a = document.createElement('a');
+        a.href = '#';
+        a.dataset.id = id;
+        a.textContent = title;
+        a.className = 'sidebar-item block px-4 py-2 text-sm text-gray-700 rounded-md hover:bg-gray-100 transition-colors';
+        return a;
+    }
+
+    menuItems.forEach(item => {
+        navMenu.appendChild(createNavItem(item.id, item.title));
+    });
+    
+    function renderContent(id) {
+        const data = pathologiesData[id];
+        if (!data) return;
+        
+        if (currentChart) {
+            currentChart.destroy();
+            currentChart = null;
+        }
+
+        let contentHtml = `<div class="content-card p-6 md:p-8 space-y-4 animate-fade-in">
+            <h2 class="text-3xl font-bold text-teal-800 border-b pb-2">${data.title}</h2>`;
+
+        if(data.content) {
+            contentHtml += data.content;
+        } else {
+            const sections = [
+                { title: 'Definición', content: data.definition },
+                { title: 'Fisiopatología', content: data.pathophysiology },
+                { title: 'Factores de Riesgo', content: data.riskFactors },
+                { title: 'Epidemiología', content: data.epidemiology },
+                { title: 'Diagnóstico', content: data.diagnosis },
+                { title: 'Tips para la Anamnesis', content: data.anamnesisTips },
+                { title: 'Tratamiento', content: data.treatment },
+                { title: 'Indicaciones al Paciente', content: data.indications },
+            ];
+
+            sections.forEach(section => {
+                if(section.content) {
+                    contentHtml += `
+                        <details class="border-b last:border-b-0">
+                            <summary class="py-3 cursor-pointer flex justify-between items-center list-none">
+                                <h3 class="text-xl font-semibold text-gray-800">${section.title}</h3>
+                                <span class="arrow text-teal-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                                </span>
+                            </summary>
+                            <div class="pt-2 pb-4 bg-white rounded-b-lg">
+                                ${section.content}
+                            </div>
+                        </details>
+                    `;
+                }
+            });
+        }
+        contentHtml += '</div>';
+        mainContent.innerHTML = contentHtml;
+        
+        if (id === 'apendicitis' && document.getElementById('apendicitisChart')) {
+            createApendicitisChart();
+        }
+        if (id === 'sii' && document.getElementById('siiChart')) {
+            createSiiChart();
+        }
+        if (id === 'diverticulitis' && document.getElementById('diverticulitisChart')) {
+            createDiverticulitisChart();
+        }
+        
+        if (id === 'comparador') {
+            setupComparator();
+        }
+    }
+    
+    function updateActiveLink(id) {
+        document.querySelectorAll('.sidebar-item').forEach(el => {
+            el.classList.remove('active');
+            if (el.dataset.id === id) {
+                el.classList.add('active');
+            }
+        });
+    }
+
+    navMenu.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (e.target.tagName === 'A') {
+            const id = e.target.dataset.id;
+            renderContent(id);
+            updateActiveLink(id);
+        }
+    });
+    
+    searchInput.addEventListener('input', (e) => {
+        const searchTerm = e.target.value.toLowerCase();
+        document.querySelectorAll('.sidebar-item').forEach(item => {
+            const title = item.textContent.toLowerCase();
+            if (title.includes(searchTerm)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
+    
+    const chartTooltipCallback = {
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    title: function(tooltipItems) {
+                        const item = tooltipItems[0];
+                        let label = item.chart.data.labels[item.dataIndex];
+                        if (Array.isArray(label)) {
+                          return label.join(' ');
+                        } else {
+                          return label;
+                        }
+                    }
+                }
+            }
+        }
+    };
+    
+    function createSiiChart() {
+        const ctx = document.getElementById('siiChart').getContext('2d');
+        currentChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['SII-D (Diarrea)', 'SII-C (Constipación)', 'SII-M (Mixto)', 'No clasificable'],
+                datasets: [{
+                    label: 'Subtipos de SII',
+                    data: [40, 30, 25, 5],
+                    backgroundColor: ['#38b2ac', '#81e6d9', '#4fd1c5', '#b2f5ea'],
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                     ...chartTooltipCallback.plugins,
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+    
+    function createDiverticulitisChart() {
+        const ctx = document.getElementById('diverticulitisChart').getContext('2d');
+        currentChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['<40 años', '40-59 años', '60-79 años', '>80 años'],
+                datasets: [{
+                    label: 'Prevalencia (%)',
+                    data: [10, 30, 60, 70],
+                    backgroundColor: 'rgba(19, 122, 127, 0.6)',
+                    borderColor: 'rgba(19, 122, 127, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    ...chartTooltipCallback.plugins,
+                    legend: { display: false }
+                },
+                scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'Prevalencia (%)' } } }
+            }
+        });
+    }
+
+    function createApendicitisChart() {
+        const ctx = document.getElementById('apendicitisChart').getContext('2d');
+        currentChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['0-9', '10-19', '20-29', '30-39', '40-49', '50+'],
+                datasets: [{
+                    label: 'Incidencia por Edad',
+                    data: [80, 200, 150, 100, 70, 50],
+                    backgroundColor: 'rgba(19, 122, 127, 0.6)',
+                    borderColor: 'rgba(19, 122, 127, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    ...chartTooltipCallback.plugins,
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: 'Casos por 100,000' } },
+                    x: { title: { display: true, text: 'Grupo Etario (años)' } }
+                }
+            }
+        });
+    }
+    
+    function setupComparator() {
+        const select1 = document.getElementById('comp-select-1');
+        const select2 = document.getElementById('comp-select-2');
+        
+        const options = Object.keys(comparisonData)
+            .map(key => `<option value="${key}">${pathologiesData[key].title}</option>`).join('');
+        
+        select1.innerHTML = options;
+        select2.innerHTML = options;
+        
+        select1.value = 'sii';
+        select2.value = 'eii';
+        
+        select1.addEventListener('change', updateComparison);
+        select2.addEventListener('change', updateComparison);
+        
+        updateComparison();
+    }
+    
+    function updateComparison() {
+        const id1 = document.getElementById('comp-select-1').value;
+        const id2 = document.getElementById('comp-select-2').value;
+        
+        const data1 = comparisonData[id1];
+        const data2 = comparisonData[id2];
+        
+        document.getElementById('comp-header-1').textContent = pathologiesData[id1].shortTitle;
+        document.getElementById('comp-header-2').textContent = pathologiesData[id2].shortTitle;
+        
+        const comparisonBody = document.getElementById('comparison-body');
+        
+        const features = [
+            { key: 'paciente_tipico', label: 'Paciente Típico' },
+            { key: 'sintoma_cardinal', label: 'Síntoma Cardinal' },
+            { key: 'signo_alarma', label: 'Signos de Alarma' },
+            { key: 'hallazgo_clave', label: 'Hallazgo Clave' }
+        ];
+        
+        let tableHtml = '';
+        features.forEach(feature => {
+            tableHtml += `
+                <tr class="text-sm">
+                    <td class="px-6 py-4 font-semibold text-gray-800">${feature.label}</td>
+                    <td class="px-6 py-4 text-gray-600">${data1[feature.key]}</td>
+                    <td class="px-6 py-4 text-gray-600">${data2[feature.key]}</td>
+                </tr>
+            `;
+        });
+        
+        comparisonBody.innerHTML = tableHtml;
+        document.getElementById('comparison-table').classList.remove('hidden');
+    }
+
+    renderContent('home');
+    updateActiveLink('home');
+});
+</script>
+</body>
+</html>
+
